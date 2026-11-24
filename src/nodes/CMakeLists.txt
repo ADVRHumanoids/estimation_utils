@@ -2,6 +2,7 @@ find_package(ament_cmake REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(rclpy REQUIRED)
 find_package(geometry_msgs REQUIRED)
+find_package(sensor_msgs REQUIRED)
 find_package(std_srvs REQUIRED)
 find_package(visualization_msgs REQUIRED)
 find_package(xbot_msgs REQUIRED)
@@ -18,6 +19,7 @@ add_library(force_estimation_node
 ament_target_dependencies(force_estimation_node
     rclcpp
     geometry_msgs
+    sensor_msgs
     std_srvs
     visualization_msgs
     xbot_msgs

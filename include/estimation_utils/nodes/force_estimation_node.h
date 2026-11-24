@@ -3,6 +3,7 @@
 
 #include <rclcpp/rclcpp.hpp>
 #include <geometry_msgs/msg/wrench_stamped.hpp>
+#include <sensor_msgs/msg/joint_state.hpp>
 #include <std_srvs/srv/empty.hpp>
 #include <visualization_msgs/msg/marker_array.hpp>
 
@@ -35,6 +36,9 @@ private:
     std::shared_ptr<estimation_utils::ForceEstimation> _f_est_ptr;
     Eigen::VectorXd _tau, _tau_offset;
     geometry_msgs::msg::WrenchStamped _wrench_msg;
+    rclcpp::Publisher<sensor_msgs::msg::JointState>::SharedPtr _residual_pub;
+    sensor_msgs::msg::JointState _residual_msg;
+    Eigen::VectorXd _residual;
 
     std::map<std::string, XBot::ForceTorqueSensor::ConstPtr> _ft_map;
     std::map<std::string, rclcpp::Publisher<geometry_msgs::msg::WrenchStamped>::SharedPtr> _ft_pub_map;

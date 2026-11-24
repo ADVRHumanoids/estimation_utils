@@ -113,6 +113,10 @@ ForceEstimationNode::ForceEstimationNode(): rclcpp::Node("force_estimation_node"
         _ft_pub_map[l] = this->create_publisher<geometry_msgs::msg::WrenchStamped>("force_estimation/" + l, 1);
     }
 
+    // joint torque residuals (external torques), as effort, in the model velocity order
+    _residual_pub = this->create_publisher<sensor_msgs::msg::JointState>("force_estimation/residual", 1);
+    _residual_msg.name = _model->getVNames();
+
     // log
     this->declare_parameter("enable_log", false);
     bool enable_log = this->get_parameter("enable_log").as_bool();
@@ -230,6 +234,11 @@ bool ForceEstimationNode::run() {
         _wrench_msg.header.stamp = this->now();
         _ft_pub_map.at(ft.first)->publish(_wrench_msg);
     }
+
+    _f_est_ptr->getResiduals(_residual);
+    _residual_msg.header.stamp = this->now();
+    _residual_msg.effort.assign(_residual.data(), _residual.data() + _residual.size());
+    _residual_pub->publish(_residual_msg);
 
     if (_pub_markers) {
         publishArrows();
