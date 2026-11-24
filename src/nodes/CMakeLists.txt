@@ -43,8 +43,12 @@ target_link_libraries(force_estimation_executor
     ${roscpp_LIBRARIES}
 )
 
+# ros2 run / launch look for executables in lib/<package>
+install(TARGETS force_estimation_executor
+  DESTINATION lib/${PROJECT_NAME}
+)
+
 install(TARGETS 
-  force_estimation_executor  
   force_estimation_node
 #   payload_estimation_executor
   EXPORT ${PROJECT_NAME}Targets

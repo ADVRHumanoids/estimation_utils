@@ -4,6 +4,9 @@ using estimation_utils::ForceEstimationNode;
 
 ForceEstimationNode::ForceEstimationNode(): rclcpp::Node("force_estimation_node") {
 
+    // non-owning pointer to this node: an owning one would delete it when released
+    rclcpp::Node::SharedPtr self(this, [](rclcpp::Node*){});
+
     //lets wait for xbot
     if (!waitForXbotCore()) {
         
@@ -12,12 +15,12 @@ ForceEstimationNode::ForceEstimationNode(): rclcpp::Node("force_estimation_node"
     }
     
     // get robot, model, and one imu
-    XBot::ConfigOptions xbot_cfg_robot = XBot::ConfigOptionsFromParams(rclcpp::Node::SharedPtr(this), "");
+    XBot::ConfigOptions xbot_cfg_robot = XBot::ConfigOptionsFromParams(self, "");
     XBot::ConfigOptions xbot_cfg;
 
     try
     {
-        xbot_cfg = XBot::ConfigOptionsFromParams(rclcpp::Node::SharedPtr(this), "model_description/");
+        xbot_cfg = XBot::ConfigOptionsFromParams(self, "model_description/");
     }
     catch(std::exception& e)
     {
@@ -38,7 +41,7 @@ ForceEstimationNode::ForceEstimationNode(): rclcpp::Node("force_estimation_node"
     }
     
     // configure node
-    this->declare_parameter("rate", 100);
+    this->declare_parameter("rate", 100.0);
     _rate = this->get_parameter("rate").as_double();
 
     this->declare_parameter("links", std::vector<std::string>());
@@ -65,13 +68,13 @@ ForceEstimationNode::ForceEstimationNode(): rclcpp::Node("force_estimation_node"
     // this->declare_parameter("torque_offset", std::map<std::string, double>());
     // auto tau_off_map = _nh->param("torque_offset", std::map<std::string, double>());
     // XBot::JointNameMap tau_off_map_xbot(tau_off_map.begin(), tau_off_map.end());
-    // _tau_offset.setZero(_model->getJointNum());
+    _tau_offset.setZero(_model->getNv());
     // _model->mapToEigen(tau_off_map_xbot, _tau_offset);
     
     // ros service to request for zeroing the force estimation offset
     _request_wrench_zero_offset = this->create_service<std_srvs::srv::Empty>("wrench_zero_offset", 
         std::bind(&ForceEstimationNode::wrenchZeroOffsetClbk, this, std::placeholders::_1, std::placeholders::_2));
-    this->declare_parameter("sec_to_reset", 3);
+    this->declare_parameter("sec_to_reset", 3.0);
     _reset_time_sec = this->get_parameter("sec_to_reset").as_double();
     
     // construct force estimation class
@@ -127,9 +130,9 @@ ForceEstimationNode::ForceEstimationNode(): rclcpp::Node("force_estimation_node"
     if(enable_filter) {
         this->declare_parameter("filter_damp", 0.8);
         double filter_damp = this->get_parameter("filter_damp").as_double();
-        this->declare_parameter("filter_bw", 3);
+        this->declare_parameter("filter_bw", 3.0);
         double filter_bw = this->get_parameter("filter_bw").as_double();
-        this->declare_parameter("filter_dead_zone", 0); //lower than this forces are ignored
+        this->declare_parameter("filter_dead_zone", 0.0); //lower than this forces are ignored
         double filter_dead_zone = this->get_parameter("filter_dead_zone").as_double();
         _f_est_ptr->initFilter(filter_damp, filter_bw, filter_dead_zone);
     }
@@ -154,8 +157,8 @@ ForceEstimationNode::ForceEstimationNode(): rclcpp::Node("force_estimation_node"
         _marker.points.resize(2);
         _marker.points.at(0) = geometry_msgs::msg::Point();
 
-        this->declare_parameter("arrow_scale_factor", 1);
-        this->declare_parameter("arrow_max_norm", 5);
+        this->declare_parameter("arrow_scale_factor", 1.0);
+        this->declare_parameter("arrow_max_norm", 5.0);
         _arrow_scale_factor = this->get_parameter("arrow_scale_factor").as_double();
         _arrow_max_norm = this->get_parameter("arrow_max_norm").as_double();
     }
@@ -170,7 +173,8 @@ bool ForceEstimationNode::run() {
 
     // update model from robot, set imu
     _robot->sense(false);
-    _model->syncFrom(*_robot, XBot::ControlMode::ALL, XBot::Sync::MotorSide);
+    // link side: the ROS 2 RobotInterface does not fill motor positions (zeros)
+    _model->syncFrom(*_robot, XBot::ControlMode::ALL, XBot::Sync::LinkSide);
     if(_model->isFloatingBase() && _imu)
     {
         _model->setFloatingBaseState(*_imu);
@@ -266,9 +270,12 @@ bool ForceEstimationNode::waitForXbotCore(double timeout) {
     
     auto status_request = std::make_shared<xbot_msgs::srv::PluginStatus::Request>();
     auto status_result = client->async_send_request(status_request);
-    std::future_status status = status_result.wait_for(5s);
 
-    while (status != std::future_status::ready) {
+    // the node is not spinning yet: spin it until the response arrives
+    rclcpp::Node::SharedPtr self(this, [](rclcpp::Node*){});
+    if (rclcpp::spin_until_future_complete(self, status_result, 5s) != rclcpp::FutureReturnCode::SUCCESS) {
+        RCLCPP_ERROR(rclcpp::get_logger("rclcpp"), "No response from /xbotcore/ros_io/state");
+        return false;
     }
 
     if (status_result.get()->status.compare("Running") == 0) {
