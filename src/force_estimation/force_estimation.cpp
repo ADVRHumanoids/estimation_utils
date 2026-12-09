@@ -14,6 +14,11 @@ ForceEstimation::ForceEstimation(XBot::ModelInterface::ConstPtr model,
 }
 
 
+ForceEstimation::ForceEstimation(XBot::ModelInterface::ConstPtr model):
+    ForceEstimation(model, 0.0)
+{
+}
+
 XBot::ForceTorqueSensor::ConstPtr ForceEstimation::add_link(std::string name, 
                                                             std::vector<int> dofs,
                                                             std::vector<std::string> chains)
@@ -219,6 +224,10 @@ bool ForceEstimation::getResiduals(Eigen::VectorXd& res) const
 
 void ForceEstimation::resetOffset(double sec) {
 
+    if (_rate <= 0.) {
+        throw std::runtime_error("ForceEstimation::resetOffset requires a positive rate");
+    }
+
     if (sec > 0) {
         _reset_offset_i = 0;
         _reset_offset_running = true;
@@ -232,6 +241,10 @@ void ForceEstimation::resetOffset(double sec) {
 }
 
 bool ForceEstimation::initFilter(const double& damping, const double& bw, const double& dead_zone) {
+
+    if (_rate <= 0.) {
+        throw std::runtime_error("ForceEstimation::initFilter requires a positive rate");
+    }
     
     _filter_damping = damping;
     _filter_bw = bw;

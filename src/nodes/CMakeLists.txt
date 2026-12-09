@@ -16,16 +16,14 @@ find_package(xbot2_interface REQUIRED)
 add_library(force_estimation_node
     force_estimation_node.cpp
 )
-ament_target_dependencies(force_estimation_node
-    rclcpp
-    geometry_msgs
-    sensor_msgs
-    std_srvs
-    visualization_msgs
-    xbot_msgs
-)
 target_link_libraries(force_estimation_node
     force_estimation
+    rclcpp::rclcpp
+    ${geometry_msgs_TARGETS}
+    ${sensor_msgs_TARGETS}
+    ${std_srvs_TARGETS}
+    ${visualization_msgs_TARGETS}
+    ${xbot_msgs_TARGETS}
     xbot2_interface::xbot2_interface
 )
 

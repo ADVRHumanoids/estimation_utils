@@ -17,7 +17,8 @@ class ForceEstimation
 
 public:
 
-    // CARTESIO_DECLARE_SMART_PTR(ForceEstimation)
+    typedef std::shared_ptr<ForceEstimation> Ptr;
+    typedef std::weak_ptr<ForceEstimation> WeakPtr;
 
     static constexpr double DEFAULT_SVD_THRESHOLD = 0.05;
 
@@ -30,6 +31,13 @@ public:
     ForceEstimation(XBot::ModelInterface::ConstPtr model,
                     double rate,
                     double svd_threshold = DEFAULT_SVD_THRESHOLD);
+
+    /**
+     * @brief Constructor without rate, kept for backward compatibility. The estimator
+     * works as usual, but resetOffset() and initFilter() require a rate, and throw
+     * if it was not provided.
+     */
+    explicit ForceEstimation(XBot::ModelInterface::ConstPtr model);
 
     /**
     * @brief The add_link method adds one link to the list of estimated forces.
